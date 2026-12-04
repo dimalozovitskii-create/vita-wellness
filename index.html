@@ -1,0 +1,372 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07152f">
+<title>VITA Wellness</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07152f;color:#f4f7ff;font-family:Arial,sans-serif}
+button,input{font:inherit}
+header{padding:24px;display:flex;justify-content:space-between;align-items:center;background:#0b1d3d;border-bottom:1px solid #20365e}
+.logo{font-size:25px;font-weight:800;color:#62a8ff;letter-spacing:2px}
+small{color:#91a9ce}
+main{max-width:1050px;margin:auto;padding:22px}
+h1{font-size:28px}
+h2{font-size:19px}
+.card{background:#102448;border:1px solid #203b68;border-radius:18px;padding:20px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.value{font-size:30px;font-weight:bold;color:#73b5ff;margin:12px 0}
+button{border:0;border-radius:11px;padding:12px 17px;background:#287be5;color:white;cursor:pointer;font-weight:bold}
+button:hover{background:#4694ff}
+input{width:100%;padding:12px;margin:7px 0;background:#071a38;color:white;border:1px solid #36527e;border-radius:10px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+nav button{background:#18345e}
+nav button.active{background:#287be5}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row input{flex:1;min-width:100px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #294064;gap:10px}
+.muted{color:#91a9ce;font-size:13px}
+.hidden{display:none!important}
+.auth{max-width:430px;margin:70px auto;padding:25px}
+#status{font-size:13px;color:#8fbaff}
+.danger{background:#783b55}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">VITA WELLNESS</div>
+  <div id="status">Не подключено</div>
+</header>
+
+<section id="auth" class="card auth">
+  <h1>Добро пожаловать 💙</h1>
+  <p class="muted">Твой путь к здоровому образу жизни начинается здесь.</p>
+  <input id="email" type="email" placeholder="Электронная почта">
+  <input id="password" type="password" placeholder="Пароль (не менее 6 символов)">
+  <button id="login">Войти</button>
+  <button id="signup">Регистрация</button>
+  <p id="message" class="muted"></p>
+</section>
+
+<main id="app" class="hidden">
+  <h1>Твой день, твоя энергия ✨</h1>
+  <p class="muted">Маленькие шаги приводят к большим результатам.</p>
+
+  <nav>
+    <button class="active" data-page="home">Обзор</button>
+    <button data-page="habits">Привычки</button>
+    <button data-page="food">Питание</button>
+    <button data-page="progress">Прогресс</button>
+  </nav>
+
+  <section id="home" class="page">
+    <div class="grid">
+      <div class="card">
+        <h2>💧 Вода</h2>
+        <div class="value" id="water">0 / 8</div>
+        <button id="addWater">+ Стакан воды</button>
+      </div>
+      <div class="card">
+        <h2>👟 Шаги</h2>
+        <div class="value" id="steps">0</div>
+        <input id="stepsInput" type="number" placeholder="Количество шагов">
+        <button id="saveSteps">Сохранить</button>
+      </div>
+      <div class="card">
+        <h2>⚖️ Вес</h2>
+        <div class="value" id="weight">— кг</div>
+        <input id="weightInput" type="number" step="0.1" placeholder="Твой вес">
+        <button id="saveWeight">Записать вес</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>🌟 Мои привычки сегодня</h2>
+      <div id="todayHabits"></div>
+    </div>
+  </section>
+
+  <section id="habits" class="page hidden">
+    <div class="card">
+      <h2>Мои привычки</h2>
+      <div class="row">
+        <input id="habitInput" placeholder="Например: прогулка 30 минут">
+        <button id="addHabit">Добавить</button>
+      </div>
+      <div id="habitList"></div>
+    </div>
+  </section>
+
+  <section id="food" class="page hidden">
+    <div class="card">
+      <h2>🥗 Дневник питания</h2>
+      <input id="foodInput" placeholder="Что ты сегодня ел(а)?">
+      <div class="row">
+        <input id="caloriesInput" type="number" placeholder="Калории (необязательно)">
+        <button id="addFood">Добавить</button>
+      </div>
+      <div id="foodList"></div>
+    </div>
+  </section>
+
+  <section id="progress" class="page hidden">
+    <div class="card">
+      <h2>📈 История веса</h2>
+      <div id="weightHistory"></div>
+    </div>
+    <div class="card">
+      <h2>Мой путь</h2>
+      <p>Регулярность важнее идеального результата. Отмечай свои успехи каждый день!</p>
+    </div>
+  </section>
+
+  <button class="danger" id="logout">Выйти из аккаунта</button>
+  <p class="muted">VITA Wellness · Забота о себе каждый день 💙</p>
+</main>
+
+<script>
+const SUPABASE_URL = "ВСТАВЬ_PROJECT_URL";
+const SUPABASE_KEY = "ВСТАВЬ_PUBLISHABLE_KEY";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let data = {
+  water: 0,
+  steps: 0,
+  weight: "",
+  habits: [],
+  food: [],
+  history: []
+};
+
+let user = null;
+let saveTimer;
+
+const $ = id => document.getElementById(id);
+const today = () => new Date().toISOString().slice(0,10);
+
+function message(text){
+  $("message").textContent = text;
+}
+
+function showApp(){
+  $("auth").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("status").textContent = "☁️ Облачная синхронизация";
+  render();
+}
+
+async function loadCloud(){
+  const {data: row,error} = await client
+    .from("vita_data")
+    .select("data")
+    .eq("user_id",user.id)
+    .maybeSingle();
+
+  if(error) throw error;
+
+  if(row && row.data) data = {...data,...row.data};
+  else await saveCloud();
+}
+
+async function saveCloud(){
+  if(!user) return;
+
+  const {error} = await client
+    .from("vita_data")
+    .upsert({
+      user_id:user.id,
+      data:data,
+      updated_at:new Date().toISOString()
+    });
+
+  if(error){
+    $("status").textContent = "Ошибка синхронизации";
+    console.error(error);
+  } else {
+    $("status").textContent = "☁️ Сохранено";
+  }
+}
+
+function save(){
+  clearTimeout(saveTimer);
+  $("status").textContent = "Сохранение...";
+  saveTimer = setTimeout(saveCloud,700);
+}
+
+function render(){
+  $("water").textContent = data.water + " / 8";
+  $("steps").textContent = Number(data.steps || 0).toLocaleString("ru-RU");
+  $("weight").textContent = data.weight ? data.weight + " кг" : "— кг";
+
+  $("habitList").innerHTML = "";
+  $("todayHabits").innerHTML = "";
+
+  data.habits.forEach((habit,i)=>{
+    const done = habit.done === today();
+    const item = document.createElement("div");
+    item.className = "item";
+
+    const label = document.createElement("span");
+    label.textContent = (done ? "✅ " : "○ ") + habit.name;
+
+    const actions = document.createElement("div");
+    actions.className = "row";
+
+    const check = document.createElement("button");
+    check.textContent = done ? "Готово" : "Отметить";
+    check.onclick = ()=>{
+      habit.done = done ? "" : today();
+      save(); render();
+    };
+
+    const remove = document.createElement("button");
+    remove.textContent = "×";
+    remove.className = "danger";
+    remove.onclick = ()=>{
+      data.habits.splice(i,1);
+      save(); render();
+    };
+
+    actions.append(check,remove);
+    item.append(label,actions);
+    $("habitList").append(item);
+
+    if(!done){
+      const todayItem = document.createElement("div");
+      todayItem.className = "item";
+      todayItem.textContent = "○ " + habit.name;
+      $("todayHabits").append(todayItem);
+    }
+  });
+
+  $("foodList").innerHTML = "";
+  data.food.forEach((food,i)=>{
+    const item = document.createElement("div");
+    item.className = "item";
+    item.textContent = food.name + " · " + (food.calories || "—") + " ккал";
+    const remove = document.createElement("button");
+    remove.textContent = "Удалить";
+    remove.className = "danger";
+    remove.onclick = ()=>{
+      data.food.splice(i,1);
+      save(); render();
+    };
+    item.append(remove);
+    $("foodList").append(item);
+  });
+
+  $("weightHistory").innerHTML = data.history.length
+    ? data.history.slice().reverse().map(x=>
+      `<div class="item"><span>${x.date}</span><b>${x.weight} кг</b></div>`
+    ).join("")
+    : '<p class="muted">Пока нет записей. Добавь свой первый вес на главной странице.</p>';
+}
+
+$("login").onclick = async ()=>{
+  const {data:result,error} = await client.auth.signInWithPassword({
+    email:$("email").value.trim(),
+    password:$("password").value
+  });
+  if(error) return message(error.message);
+  user = result.user;
+  try { await loadCloud(); showApp(); }
+  catch(e){ message("Ошибка загрузки данных: "+e.message); }
+};
+
+$("signup").onclick = async ()=>{
+  const {data:result,error} = await client.auth.signUp({
+    email:$("email").value.trim(),
+    password:$("password").value
+  });
+  if(error) return message(error.message);
+  if(!result.session){
+    return message("Проверь почту и подтверди регистрацию, затем войди.");
+  }
+  user = result.user;
+  try { await loadCloud(); showApp(); }
+  catch(e){ message("Ошибка загрузки: "+e.message); }
+};
+
+$("logout").onclick = async ()=>{
+  await client.auth.signOut();
+  user = null;
+  $("app").classList.add("hidden");
+  $("auth").classList.remove("hidden");
+  $("status").textContent = "Не подключено";
+};
+
+document.querySelectorAll("nav button").forEach(button=>{
+  button.onclick = ()=>{
+    document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+    button.classList.add("active");
+    document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));
+    $(button.dataset.page).classList.remove("hidden");
+  };
+});
+
+$("addWater").onclick = ()=>{
+  data.water++;
+  save(); render();
+};
+
+$("saveSteps").onclick = ()=>{
+  data.steps = Math.max(0,Number($("stepsInput").value)||0);
+  save(); render();
+};
+
+$("saveWeight").onclick = ()=>{
+  const value = Number($("weightInput").value);
+  if(!value || value<=0) return alert("Введи корректный вес");
+  data.weight = value;
+  data.history.push({date:today(),weight:value});
+  save(); render();
+  $("weightInput").value = "";
+};
+
+$("addHabit").onclick = ()=>{
+  const name = $("habitInput").value.trim();
+  if(!name) return;
+  data.habits.push({name,done:""});
+  $("habitInput").value = "";
+  save(); render();
+};
+
+$("addFood").onclick = ()=>{
+  const name = $("foodInput").value.trim();
+  if(!name) return;
+  data.food.push({
+    name,
+    calories:Number($("caloriesInput").value)||0
+  });
+  $("foodInput").value = "";
+  $("caloriesInput").value = "";
+  save(); render();
+};
+
+async function start(){
+  const {data:result} = await client.auth.getSession();
+  if(result.session){
+    user = result.session.user;
+    try { await loadCloud(); showApp(); }
+    catch(e){ message("Ошибка загрузки данных: "+e.message); }
+  }
+}
+
+client.auth.onAuthStateChange((event,session)=>{
+  if(event === "SIGNED_OUT"){
+    user = null;
+  }
+});
+
+start();
+</script>
+</body>
+</html>
